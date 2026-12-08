@@ -99,3 +99,58 @@ Le flot dans un réseau dilaté dans le temps donne le nombre minimal d'étapes 
 façon exacte, y compris pour les fourmilières à fortes capacités (jusqu'à 100
 fourmis). Chaque planning produit est rejoué et vérifié règle par règle, et
 l'affichage graphique permet de suivre les fourmis étape par étape.
+
+---
+
+## English version
+
+> 📘 For a detailed walkthrough (model, functions, defence Q&A), see **`EXPLICATIONS.md`** (in French).
+
+### Context
+A colony of F ants must travel from the entrance hall (`Sv`) to the dormitory (`Sd`) in as few steps as possible.
+
+An anthill is a graph: rooms are vertices and tunnels are edges (crossed instantly). An ordinary room holds 1 ant, or `k` ants when the file writes `Si { k }`; the entrance and the dormitory hold the whole colony.
+
+At each step, all ants move at the same time: each one stays put or moves to a neighbouring room. An ant may enter a room only if its capacity is not exceeded at the end of the step: empty room, free slot, or occupant leaving.
+
+### The problem
+For each anthill, find the **minimum** number of steps to bring all F ants to the dormitory, then describe every ant's move at every step (format `+++ E1 +++` then `f1 - Sv - S1`).
+
+### Solution
+The problem is modelled as an **integer flow in a time-expanded network** (see `ants.py`):
+
+1. **Parsing**: rooms, capacities and tunnels are stored in an **adjacency matrix**.
+2. **Distances**: a breadth-first search gives the `Sv → Sd` distance, a lower bound on travel time.
+3. **Greedy**: ants move step by step towards a room closer to the dormitory as soon as a slot frees up. Fast and optimal on 7 anthills out of 9, but blind to bottlenecks (up to 83 wasted steps on `salle_d_at-ant`).
+4. **Exact method**: the anthill is copied at every time step; an arc means "wait" or "cross a tunnel". A flow of F units from `Sv` (time 0) to `Sd` (time T) exists if and only if a valid plan in T steps exists.
+5. **Minimum time**: binary search between the `Sv → Sd` distance and `distance + F`. The maximum flow is computed with a hand-written **Edmonds-Karp** algorithm.
+6. **Schedule**: the flow is read back arc by arc, then ants are dispatched into the tunnels used at each step.
+7. **Checking**: every schedule is replayed rule by rule (one move per ant per step, existing tunnel, capacities respected, whole colony in the dormitory).
+8. **Display**: the anthill is drawn (rooms in columns by distance from the entrance) and the moves are animated step by step.
+
+### Usage
+
+```bash
+pip install -r requirements.txt
+python main.py                        # solve every anthill
+python main.py fourmiliere_un -d      # print the steps
+python main.py fourmiliere_un -g      # show the graph and the animation
+python main.py --verifier             # replay the saved schedules
+```
+
+### Results
+
+| anthill | ants | shortest path | greedy | **minimum** |
+|---|---|---|---|---|
+| `fourmiliere_zero` | 2 | 2 tunnels | 2 | **2** |
+| `fourmiliere_un` | 5 | 3 tunnels | 7 | **7** |
+| `fourmiliere_deux` | 5 | 1 tunnel | 1 | **1** |
+| `fourmiliere_trois` | 5 | 3 tunnels | 7 | **7** |
+| `fourmiliere_quatre` | 10 | 5 tunnels | 9 | **9** |
+| `fourmiliere_cinq` | 50 | 5 tunnels | 17 | **11** |
+| `fourmiliere_3D` | 50 | 4 tunnels | 28 | **14** |
+| `La_hormiguera_de_la_muerte` | 30 | 4 tunnels | 9 | **9** |
+| `salle_d_at-ant` | 100 | 6 tunnels | 98 | **15** |
+
+### Conclusion
+Flow in a time-expanded network gives the exact minimum number of steps, even for high-capacity anthills (up to 100 ants). Every schedule is replayed and checked rule by rule, and the animation lets you follow the ants step by step.
